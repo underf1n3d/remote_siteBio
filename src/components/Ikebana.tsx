@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Dispatch, SetStateAction } from 'react';
+import { Dispatch, SetStateAction, useId } from 'react';
 import { useLang } from './LangContext';
 
 const labels = {
@@ -40,65 +40,154 @@ const Leaf = ({
 );
 
 
+// Лепесток сакуры с выемкой на кончике, растёт от (0,0) вверх
+const PETAL_PATH =
+  'M 0 0 C -7 -4, -12 -12, -11 -19 C -10 -25, -5 -28, -2 -26 L 0 -23 L 2 -26 C 5 -28, 10 -25, 11 -19 C 12 -12, 7 -4, 0 0 Z';
+const VEINS_PATH = 'M 0 -2 L 0 -21 M 0 -8 Q -4 -13 -6 -19 M 0 -8 Q 4 -13 6 -19';
+// Framer-motion берёт origin от bbox фигуры: у симметричных лепестков (0,0) — середина нижнего края
+const SEPAL_PATH = 'M 0 0 C -3 -4, -3.5 -9, 0 -13 C 3.5 -9, 3 -4, 0 0 Z';
+const BUD_PATH = 'M 0 4 C -9 2, -10 -9, -5 -16 C -3 -19, -1 -21, 0 -22 C 1 -21, 3 -19, 5 -16 C 10 -9, 9 2, 0 4 Z';
+
+const OUTER_PETALS = [0, 72, 144, 216, 288];
+const INNER_PETALS = [36, 108, 180, 252, 324];
+const STAMENS = Array.from({ length: 14 }, (_, i) => ({
+  angle: (i * 360) / 14 + (i % 2 ? 6 : 0),
+  len: 6 + (i % 3) * 1.6,
+}));
+
 const Blossom = ({ 
   x, y, isActive, isHovered 
 }: { 
   x: number; y: number; isActive: boolean; isHovered: boolean;
 }) => {
   const blooming = isActive || isHovered;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const petalGrad = `petal-${uid}`;
+  const innerGrad = `petal-inner-${uid}`;
+  const budGrad = `bud-${uid}`;
+  const centerGrad = `center-${uid}`;
+  const shadow = `shadow-${uid}`;
 
   return (
-    <motion.g
-      style={{ x, y, originX: '0px', originY: '0px' }}
-      animate={{
-        color: blooming ? 'var(--color-juicy-orange)' : 'var(--color-olive-green)',
-      }}
-      transition={{
-        color: { duration: 0.8, ease: 'easeInOut' },
-      }}
-    >
+    <g transform={`translate(${x} ${y})`}>
+      <defs>
+        {/* Бледное основание лепестка, насыщенный кончик */}
+        <linearGradient id={petalGrad} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stopColor="#FFF4E6" />
+          <stop offset="45%" stopColor="#FFC48F" />
+          <stop offset="100%" stopColor="#FF8234" />
+        </linearGradient>
+        <linearGradient id={innerGrad} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stopColor="#FFFAF2" />
+          <stop offset="55%" stopColor="#FFD4AC" />
+          <stop offset="100%" stopColor="#FF9A55" />
+        </linearGradient>
+        <linearGradient id={budGrad} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stopColor="#7E9B4A" />
+          <stop offset="55%" stopColor="#C9B27A" />
+          <stop offset="100%" stopColor="#FF9A55" />
+        </linearGradient>
+        <radialGradient id={centerGrad}>
+          <stop offset="0%" stopColor="#E9F0B0" />
+          <stop offset="100%" stopColor="#A3BF6F" />
+        </radialGradient>
+        <filter id={shadow} x="-50%" y="-50%" width="200%" height="200%">
+          <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" floodColor="#3a2410" floodOpacity="0.25" />
+        </filter>
+      </defs>
 
       <motion.circle
-        r={22}
-        fill="currentColor"
-        animate={{ opacity: blooming ? 0.15 : 0, scale: blooming ? 1 : 0.5 }}
+        r={30}
+        fill="var(--color-juicy-orange)"
+        animate={{ opacity: blooming ? 0.12 : 0, scale: blooming ? 1 : 0.5 }}
         transition={{ duration: 0.9, ease: 'easeOut' }}
       />
 
-
-      <motion.circle
-        r={5}
-        fill="currentColor"
-        animate={{ 
-          scale: blooming ? 1.3 : 1, 
-          opacity: 1 
-        }}
-        transition={{ type: 'spring', stiffness: 60, damping: 14 }}
-      />
-
-
-      {[0, 60, 120, 180, 240, 300].map((angle, i) => (
+      {/* Чашелистики видны и у бутона, и между раскрытыми лепестками */}
+      {OUTER_PETALS.map((angle, i) => (
         <motion.path
-          key={i}
-          d="M 0 0 C -4 -8, -6.5 -13, 0 -18 C 6.5 -13, 4 -8, 0 0 Z"
-          fill="currentColor"
-          style={{ originX: '0px', originY: '0px' }}
-          initial={{ rotate: angle, scale: 0.55, opacity: 0.6 }}
-          animate={{ 
-            rotate: blooming ? angle + i * 2.5 : angle,
-            scale: blooming ? 1.1 : 0.55,
-            opacity: blooming ? 0.95 : 0.6,
+          key={`sepal-${i}`}
+          d={SEPAL_PATH}
+          fill="#7E9B4A"
+          style={{ originX: 0.5, originY: 1 }}
+          initial={false}
+          animate={{
+            rotate: blooming ? angle + 36 : (i - 2) * 22,
+            scale: blooming ? 1.15 : 1,
+            opacity: blooming ? 0.85 : 0.95,
           }}
-          transition={{ 
-            type: 'spring',
-            stiffness: 30,
-            damping: 10,
-            mass: 1,
-            delay: blooming ? i * 0.06 : 0,
-          }}
+          transition={{ type: 'spring', stiffness: 40, damping: 12 }}
         />
       ))}
-    </motion.g>
+
+      {/* Закрытый бутон */}
+      <motion.path
+        d={BUD_PATH}
+        fill={`url(#${budGrad})`}
+        filter={`url(#${shadow})`}
+        style={{ originX: 0.5, originY: 22 / 26 }}
+        initial={false}
+        animate={{ scale: blooming ? 0.4 : 1, opacity: blooming ? 0 : 1 }}
+        transition={{ duration: 0.5, ease: 'easeOut' }}
+      />
+      <motion.path
+        d="M 0 2 C -2 -6, -1 -14, 0 -20"
+        stroke="#6b5a2e"
+        strokeWidth={0.6}
+        fill="none"
+        initial={false}
+        animate={{ opacity: blooming ? 0 : 0.35 }}
+        transition={{ duration: 0.4 }}
+      />
+
+      {/* Раскрытый цветок: внешний и внутренний круг лепестков */}
+      <g filter={`url(#${shadow})`}>
+        {[...OUTER_PETALS.map((a) => ({ a, inner: false })), ...INNER_PETALS.map((a) => ({ a, inner: true }))].map(
+          ({ a, inner }, i) => (
+            <motion.g
+              key={`petal-${i}`}
+              style={{ originX: 0.5, originY: 1 }}
+              initial={false}
+              animate={{
+                rotate: blooming ? a + (inner ? 0 : i * 1.5) : a * 0.15,
+                scale: blooming ? (inner ? 0.78 : 1) : 0.2,
+                opacity: blooming ? 1 : 0,
+              }}
+              transition={{
+                type: 'spring',
+                stiffness: 30,
+                damping: 10,
+                delay: blooming ? (inner ? 0.12 : 0) + (i % 5) * 0.05 : 0,
+              }}
+            >
+              <path d={PETAL_PATH} fill={`url(#${inner ? innerGrad : petalGrad})`} />
+              <path d={VEINS_PATH} stroke="#D9622A" strokeWidth={0.5} strokeOpacity={0.35} fill="none" strokeLinecap="round" />
+            </motion.g>
+          )
+        )}
+
+        {/* Тычинки */}
+        <motion.g
+          style={{ originX: 0.5, originY: 0.5 }}
+          initial={false}
+          animate={{ scale: blooming ? 1 : 0, opacity: blooming ? 1 : 0 }}
+          transition={{ type: 'spring', stiffness: 50, damping: 12, delay: blooming ? 0.3 : 0 }}
+        >
+          {STAMENS.map(({ angle, len }, i) => {
+            const rad = (angle * Math.PI) / 180;
+            const ex = Math.sin(rad) * len;
+            const ey = -Math.cos(rad) * len;
+            return (
+              <g key={`stamen-${i}`}>
+                <line x1={0} y1={0} x2={ex} y2={ey} stroke="#F7E7C6" strokeWidth={0.6} />
+                <circle cx={ex} cy={ey} r={0.95} fill={i % 2 ? '#E0A030' : '#C9761E'} />
+              </g>
+            );
+          })}
+          <circle r={2.6} fill={`url(#${centerGrad})`} />
+        </motion.g>
+      </g>
+    </g>
   );
 };
 
